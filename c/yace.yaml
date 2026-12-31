@@ -1,0 +1,8 @@
+# How yace describes the library in the bindings, see bindings.sh
+name: libswe_process
+prefix: swe_process
+version: 0.1.0
+brief: List the NVMe controllers, GPUs and RDMA devices of a Linux machine
+author: Simon A. F. Lund
+license: BSD-3-Clause
+pkg: swe-process

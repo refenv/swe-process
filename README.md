@@ -1,12 +1,13 @@
 # swe-process
 
 This repository shows how we develop, test, integrate and release software. It
-contains a small Python package and a small Rust crate, and everything around them
-that a real project needs. Copy the parts that your project needs.
+contains a small C library, bindings of the library for Python and Rust, a command-line
+tool in Rust, a notebook in Python, and everything around them that a real project needs.
+Copy the parts that your project needs.
 
 | Step | What you do | What does the work |
 | --- | --- | --- |
-| [Develop](#develop) | Change the code | `python/`, `rust/` |
+| [Develop](#develop) | Change the code | `c/`, and [yace](https://github.com/safl/yace) for the bindings |
 | [Test locally](#test-locally) | `make ci` | [cijoe](https://github.com/refenv/cijoe), [systems-devenv](https://github.com/refenv/systems-devenv) |
 | [Test in CI](#test-in-ci) | Open a pull request | The same cijoe tasks, [gha-gates](https://github.com/refenv/gha-gates), [gha-trim-runner](https://github.com/refenv/gha-trim-runner) |
 | [Integrate](#integrate) | Add the pull request to the merge queue | gha-gates |
@@ -14,8 +15,8 @@ that a real project needs. Copy the parts that your project needs.
 
 ## Develop
 
-The Python package and the Rust crate do the same thing. They list the NVMe
-controllers, GPUs or RDMA devices of a Linux machine:
+The C library `libswe_process` lists the NVMe controllers, GPUs or RDMA devices of a
+Linux machine. The tool `swe-process` prints them:
 
 ```
 $ swe-process list nvme
@@ -25,6 +26,18 @@ nvme1
 
 This is a small program, but it can only be tested properly on a machine with the
 hardware. Most of our projects have that problem.
+
+| Directory | Content |
+| --- | --- |
+| `c/` | The library, built with Meson |
+| `python/` | The Python package with the bindings, and a Jupyter notebook that uses them |
+| `rust/` | The Rust crate with the bindings, and the tool `swe-process` that uses them |
+
+yace generates the bindings from `c/include/swe_process.h`. If you change the header, run
+`make bindings` and commit the result. The job `style` fails if you forget it.
+
+The Python package and the Rust crate do not contain the C library. Install the library
+first: `meson setup build c && sudo meson install -C build`.
 
 ## Test locally
 
@@ -50,7 +63,7 @@ they are selected.
 | `src-archive` | What are we testing? | The source archive |
 | `package-python` | Does the Python package build? | The sdist and the wheel, checked for PyPI |
 | `package-rust` | Does the Rust package build? | The crate, checked for crates.io |
-| `style` | Does the code follow our rules? | Formatting, linters and licenses |
+| `style` | Does the code follow our rules? | Formatting, linters, licenses, and bindings that match the C header |
 | `smoketest` | Is something obviously broken? | Unit tests |
 | `builds` | Does it build and install on the platforms we support? | Six Linux distributions, with their own Python and Rust packages |
 | `verify` | Does everything work that needs no special hardware? | All tests, in a virtual machine |
@@ -136,8 +149,8 @@ flowchart TD
 
 ## Release
 
-1. Set the new version in `VERSION`, `python/pyproject.toml`, `rust/Cargo.toml` and
-   `rust/Cargo.lock`, and describe the changes in `CHANGELOG.md`.
+1. Set the new version in `VERSION`, `c/meson.build`, `python/pyproject.toml`,
+   `rust/Cargo.toml` and `rust/Cargo.lock`, and describe the changes in `CHANGELOG.md`.
 2. Commit this as `ver: bump to v1.2.3`, open a pull request, and add it to the merge
    queue when it is approved.
 

@@ -135,4 +135,5 @@ jobs:
       if: steps.have.outputs.published == 'false'
       env:
         CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
-      run: cargo publish --locked --manifest-path rust/Cargo.toml
+      # The job package-rust verified the crate, with the C library that it needs
+      run: cargo publish --no-verify --locked --manifest-path rust/Cargo.toml

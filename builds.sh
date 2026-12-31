@@ -1,30 +1,29 @@
 #!/bin/sh
-# Install the build tools of this platform, then build, install and run both packages
-# from the source tree in the current directory. Run on the platform itself or as root
-# in a container of it.
+# Install the build tools of this platform, then build, install and run the C library, the
+# Python package and the tool from the source tree in the current directory. Run as
+# root in a container of the platform.
 set -eu
 
 if command -v apt-get; then
-	apt-get -qq update && apt-get -qq install -y python3-venv cargo
+	# build-essential has dpkg-architecture, which tells Meson where libraries go
+	apt-get -qq update && apt-get -qq install -y build-essential meson python3-venv cargo
 elif command -v dnf; then
-	dnf -q install -y python3 cargo
+	dnf -q install -y gcc meson python3 cargo
 elif command -v zypper; then
-	zypper -q --non-interactive install python3 cargo
+	zypper -q --non-interactive install gcc meson python3 cargo
 elif command -v apk; then
-	apk add -q python3 cargo
+	apk add -q gcc musl-dev meson python3 cargo
 elif command -v pacman; then
-	pacman -Syq --noconfirm python rust
+	pacman -Syq --noconfirm gcc meson python rust
 fi > /dev/null
 
 # The source tree can be read-only
 work=$(mktemp -d)
 cp -R . "$work/src"
+cd "$work/src"
 
-python3 -m venv "$work/python"
-"$work/python/bin/pip" install -q "$work/src/python"
-"$work/python/bin/swe-process" list nvme
+./install.sh ./python ./rust "$work"
+for kind in nvme gpu rdma; do ./tests/devices.sh "$work" "$kind"; done
+swe-process --version
 
-cargo install -q --locked --path "$work/src/rust" --root "$work/rust"
-"$work/rust/bin/swe-process" list nvme
-
-echo "built and installed with $(python3 --version) and $(cargo --version)"
+echo "built with $(cc --version | head -1), $(python3 --version) and $(cargo --version)"

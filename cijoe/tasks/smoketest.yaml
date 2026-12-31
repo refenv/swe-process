@@ -1,16 +1,25 @@
 ---
 doc: |
-  The unit tests
+  The unit tests of the C library and of its Python and Rust bindings
 
-  Run in an unpacked source archive, as 'make run-smoketest' does.
+  Run in an unpacked source archive, as 'make run-smoketest' does. The library is not
+  installed, so the environment variables say where it is.
 
 steps:
-- name: python
+- name: tools
   run: |
     python3 -m venv build/venv
-    build/venv/bin/pip install -q pytest ./python
-    build/venv/bin/pytest tests python/tests
+    build/venv/bin/pip install -q meson==1.13.1 ninja==1.13.2 pytest ./python
+
+- name: c
+  run: |
+    PATH=$PWD/build/venv/bin:$PATH meson setup build/c c
+    PATH=$PWD/build/venv/bin:$PATH meson test -C build/c --print-errorlogs
+
+- name: python
+  run: |
+    SWE_PROCESS_LIBRARY=$PWD/build/c/libswe_process.so build/venv/bin/pytest tests python/tests
 
 - name: rust
   run: |
-    cargo test --locked --manifest-path rust/Cargo.toml
+    SWE_PROCESS_LIB_DIR=$PWD/build/c LD_LIBRARY_PATH=$PWD/build/c cargo test --locked --manifest-path rust/Cargo.toml

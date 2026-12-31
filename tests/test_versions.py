@@ -19,6 +19,11 @@ def test_the_packages_have_the_version_of_the_project(file):
     assert found and found[1] == (ROOT / "VERSION").read_text().strip()
 
 
+def test_the_c_library_has_the_version_of_the_project():
+    found = re.search(r"version: '([^']+)'", (ROOT / "c/meson.build").read_text())
+    assert found and found[1] == (ROOT / "VERSION").read_text().strip()
+
+
 def test_the_host_container_and_the_guest_are_of_one_release():
     workflow = (ROOT / ".github/workflows/verify.yml").read_text()
     config = (ROOT / "cijoe/guest.toml").read_text()

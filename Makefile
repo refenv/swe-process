@@ -47,6 +47,11 @@ format: ## correct the formatting of your files
 	pipx run ruff==0.15.20 format .
 	pipx run ruff==0.15.20 check --fix .
 	cargo fmt --manifest-path rust/Cargo.toml
+	pipx run clang-format==23.1.3 -i c/*/*.[ch]
+
+.PHONY: bindings
+bindings: ## generate the Python and Rust bindings from the C header
+	./bindings.sh
 
 # On your machine
 
