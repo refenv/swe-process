@@ -34,26 +34,22 @@ steps:
     src: "{{ local.env.HOME }}/packages.tar"
     dst: /tmp/packages.tar
 
-- name: install_python
+- name: install
   run: |
-    mkdir -p /tmp/packages && tar -xf /tmp/packages.tar -C /tmp/packages
-    python3 -m venv /tmp/python
-    /tmp/python/bin/pip install --no-index /tmp/packages/*.whl
-
-- name: install_rust
-  run: |
-    mkdir -p /tmp/crate && tar -xzf /tmp/packages/*.crate -C /tmp/crate --strip-components=1
-    bash -lc "cargo install --offline --locked --path /tmp/crate --root /tmp/rust"
+    mkdir -p /tmp/packages /tmp/source /tmp/crate
+    tar -xf /tmp/packages.tar -C /tmp/packages
+    tar -xzf /tmp/packages/swe-process-src-*.tar.gz -C /tmp/source --strip-components=1
+    tar -xzf /tmp/packages/*.crate -C /tmp/crate --strip-components=1
+    which meson || (apt-get -qq update && apt-get -qq install -y meson)
+    bash -lc "/tmp/source/install.sh /tmp/packages/*.whl /tmp/crate /tmp/work"
 
 # This guest has no emulated devices
 - name: test
   run: |
-    /tmp/python/bin/pip install -q pytest
-    mkdir -p /tmp/source && tar -xzf /tmp/packages/swe-process-src-*.tar.gz -C /tmp/source --strip-components=1
-    /tmp/python/bin/pytest /tmp/source/python/tests
-    bash -lc "cargo test --offline --locked --manifest-path /tmp/source/rust/Cargo.toml"
-    test -z "$(/tmp/python/bin/swe-process list gpu)"
-    test -z "$(/tmp/rust/bin/swe-process list gpu)"
+    /tmp/work/python/bin/pip install -q pytest
+    /tmp/work/python/bin/pytest /tmp/source/python/tests
+    bash -lc "cargo test --locked --manifest-path /tmp/source/rust/Cargo.toml"
+    /tmp/source/tests/devices.sh /tmp/work gpu 0
 
 - name: guest_stop
   uses: systems_devenv.rig_guest_kill

@@ -34,26 +34,18 @@ steps:
     src: "{{ local.env.HOME }}/packages.tar"
     dst: /tmp/packages.tar
 
-- name: install_python
+- name: install
   run: |
-    mkdir -p /tmp/packages && tar -xf /tmp/packages.tar -C /tmp/packages
-    python3 -m venv /tmp/python
-    /tmp/python/bin/pip install --no-index /tmp/packages/*.whl
+    mkdir -p /tmp/packages /tmp/source /tmp/crate
+    tar -xf /tmp/packages.tar -C /tmp/packages
+    tar -xzf /tmp/packages/swe-process-src-*.tar.gz -C /tmp/source --strip-components=1
+    tar -xzf /tmp/packages/*.crate -C /tmp/crate --strip-components=1
+    which meson || (apt-get -qq update && apt-get -qq install -y meson)
+    bash -lc "/tmp/source/install.sh /tmp/packages/*.whl /tmp/crate /tmp/work"
 
-- name: install_rust
+- name: test
   run: |
-    mkdir -p /tmp/crate && tar -xzf /tmp/packages/*.crate -C /tmp/crate --strip-components=1
-    bash -lc "cargo install --offline --locked --path /tmp/crate --root /tmp/rust"
-
-- name: test_python
-  run: |
-    /tmp/python/bin/swe-process list rdma
-    test $(/tmp/python/bin/swe-process list rdma | wc -l) -eq 1
-
-- name: test_rust
-  run: |
-    /tmp/rust/bin/swe-process list rdma
-    test $(/tmp/rust/bin/swe-process list rdma | wc -l) -eq 1
+    /tmp/source/tests/devices.sh /tmp/work rdma 1
 
 - name: guest_stop
   uses: systems_devenv.rig_guest_kill

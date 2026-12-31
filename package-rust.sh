@@ -11,5 +11,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 tar -xzf "$1" -C "$work" --strip-components=1
 
-cargo package --locked --manifest-path "$work/rust/Cargo.toml" --target-dir "$work/target"
+# cargo builds the tool to verify the crate, and the tool links with the library
+cc -shared -fPIC -I "$work/c/include" "$work/c/src/swe_process.c" -o "$work/libswe_process.so"
+SWE_PROCESS_LIB_DIR=$work cargo package --locked --manifest-path "$work/rust/Cargo.toml" --target-dir "$work/target"
 cp "$work"/target/package/*.crate "$out/"
