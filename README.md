@@ -65,25 +65,44 @@ they are selected.
 | `package-rust` | Does the Rust package build? | The crate, checked for crates.io |
 | `style` | Does the code follow our rules? | Formatting, linters, licenses, and bindings that match the C header |
 | `smoketest` | Is something obviously broken? | Unit tests |
+| `docs` | Does the documentation build? | The pages in `docs/`, with the output of commands that run in a virtual machine |
 | `builds` | Does it build and install on the platforms we support? | Six Linux distributions, with their own Python and Rust packages |
 | `verify` | Does everything work that needs no special hardware? | All tests, in a virtual machine |
 | `verify-nvme` | Does it work with NVMe drives? | The packages find 11 emulated NVMe controllers |
 | `verify-gpu` | Does it work with a GPU? | The packages find an emulated GPU |
 | `verify-rdma` | Does it work with an RDMA NIC? | The packages find an emulated NIC |
 
-CI builds the packages on every push, so a change that breaks them fails before it is
-merged. CI never publishes them. Only a release does, in `publish-release.yml`.
+CI builds the packages on every push, and the documentation when the gate `docs` is
+selected. A change that breaks them therefore fails before it is merged. CI never
+publishes them. Only a release does, in `publish-release.yml`.
 
 Use these names in your project too. Then everyone knows what a job does before they
 open the repository. Leave out the gates that you do not need, and add others as
 `verify-<something>`.
 
-The `verify` jobs start a virtual machine from systems-devenv, which also emulates the
+The `docs` and `verify` jobs start a virtual machine from systems-devenv, which also emulates the
 hardware. You do not need the hardware. You need Docker or Podman, `/dev/kvm` and about
 40 GB of disk space. The first run downloads the images. The other jobs need
 cijoe, pipx, Docker or Podman, and Rust.
 
 If `style` fails because of the formatting, run `make format`.
+
+### Write documentation
+
+`docs/` has the same parts as the documentation of xNVMe, and notebooks:
+
+| Part | How it is made |
+| --- | --- |
+| C API | Doxygen reads the header, and Breathe shows the result. `docs/tooling` writes the pages |
+| Python and Rust API | Sphinx reads the Python bindings, and shows how the tool uses the Rust bindings |
+| Tools | [kmdo](https://github.com/safl/kmdo) runs each `.cmd` file and writes the output to an `.out` file |
+| Notebooks | Jupyter runs the notebooks in `python/notebooks/`, and Sphinx shows them with their output |
+| Material | Cards with links |
+
+`make docs` builds the pages with the output that is in the repository, and `make
+docs-serve` updates them while you write. Both need Doxygen. The job `docs` runs the
+commands and the notebooks again in a virtual machine with 11 emulated NVMe drives, so a release always
+publishes the output of the released version.
 
 ### A job failed on GitHub
 
@@ -110,8 +129,8 @@ on GitHub, rebase your branch on main and try again.
 
 ## Test in CI
 
-`src-archive`, the two `package` jobs, `style` and `smoketest` run on every push. No label can turn them off. You choose the
-gates:
+`src-archive`, the two `package` jobs, `style` and `smoketest` run on every push.
+No label can turn them off. You choose the gates:
 
 1. Open the pull request as a draft. No tests run on a draft.
 2. Mark it ready for review. Gate labels such as `gate:builds` and
@@ -132,7 +151,7 @@ it into main.
 ```mermaid
 flowchart TD
     draft["Draft pull request<br>no tests run"] --> ready["Ready for review<br>gate labels are added"]
-    ready --> smoketest["style and smoketest run<br>on every push"]
+    ready --> smoketest["Required jobs run<br>on every push"]
     smoketest -. "/gates:now" .-> now["Selected gates run<br>on the pull request"]
     now -.-> review
     smoketest --> review{"Reviewer approves<br>this exact code?"}
@@ -169,13 +188,14 @@ flowchart TD
     main --> release["Tag v1.2.3 and create the GitHub Release<br>with the files that were tested"]
     release -. "PUBLISH_PYPI = true" .-> pypi["Publish to PyPI"]
     release -. "PUBLISH_CRATES_IO = true" .-> crates["Publish to crates.io"]
+    release -. "PUBLISH_DOCS = true" .-> docs["Deploy the documentation<br>to GitHub Pages"]
 ```
 
 All tests use the source archive and not a git checkout. If a file is missing in the
 archive, the tests fail before the release and not after it.
 
-A published version cannot be replaced. Publishing to PyPI and crates.io is therefore
-off until you turn it on. No password or token is stored in GitHub.
+A version on PyPI or crates.io cannot be replaced. Publishing is therefore off until you
+turn it on. No password or token is stored in GitHub.
 
 ### Turn on PyPI
 
@@ -196,8 +216,16 @@ off until you turn it on. No password or token is stored in GitHub.
    the branch main.
 4. Create the repository variable `PUBLISH_CRATES_IO` with the value `true`.
 
+### Turn on the documentation
+
+1. In the repository settings, open Pages and select GitHub Actions as the source. This
+   creates the environment `github-pages`.
+2. Create the repository variable `PUBLISH_DOCS` with the value `true`.
+
+The next release deploys the documentation.
+
 If publishing fails after the release, run the failed job again. It skips a version
-that is already published.
+that PyPI or crates.io already has.
 
 ## Use this in your project
 
@@ -208,8 +236,10 @@ that is already published.
 | `.github/workflows/ci.yml` | One job for each of your gates |
 | `.github/workflows/builds.yml` and `builds.sh` | The platforms, and how your project is built on them |
 | `.github/workflows/verify.yml` | Nothing, if your gates use systems-devenv |
-| `.github/workflows/publish-release.yml` | The package names, and the jobs `pypi` and `crates-io` if you do not need them |
-| `Makefile` | `JOBS`, `VERIFY`, the rig of each gate, and the name of the source archive |
+| `.github/workflows/publish-release.yml` | The package names, and the jobs `pypi`, `crates-io` and `docs` if you do not need them |
+| `docs/` | Your documentation. The job `docs` needs `make docs` to write the pages to `docs/builddir/html` |
+| `c/`, `bindings.sh`, `install.sh`, `tests/devices.sh` | Your library. Leave out `bindings.sh` if you do not generate bindings |
+| `Makefile` | `JOBS`, `GUEST`, the rig of each gate, and the name of the source archive |
 | `package-python.sh`, `package-rust.sh` | Nothing, if your packages are in `python/` and `rust/`, except the package name. Leave out the one that you do not need |
 | `cijoe/guest.toml` | Nothing, if your gates use systems-devenv |
 | `cijoe/tasks/` | Your tests |

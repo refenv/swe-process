@@ -1,7 +1,7 @@
 ---
 name: ci
 
-# A pull request runs the jobs 'style' and 'smoketest'. The gates run in the merge queue, or on
+# A pull request runs every job that is not a gate. The gates run in the merge queue, or on
 # the pull request when somebody comments '/gates:now'. See the README.
 on:
   pull_request:
@@ -122,6 +122,13 @@ jobs:
     - run: make run-smoketest
 
   # The gates, which run when they are selected
+  docs:
+    needs: [plan, src-archive, package-python, package-rust]
+    if: fromJSON(needs.plan.outputs.run).docs
+    uses: ./.github/workflows/verify.yml
+    with:
+      gate: docs
+
   builds:
     needs: [plan, src-archive]
     if: fromJSON(needs.plan.outputs.run).builds
@@ -159,7 +166,7 @@ jobs:
   # pending while a failed gate runs again, so the job has another name there
   ci-result:
     name: ${{ github.event_name == 'merge_group' && 'verdict' || 'ci-result' }}
-    needs: [plan, src-archive, package-python, package-rust, style, smoketest, builds, verify, verify-nvme, verify-gpu, verify-rdma]
+    needs: [plan, src-archive, package-python, package-rust, style, smoketest, docs, builds, verify, verify-nvme, verify-gpu, verify-rdma]
     if: always() && github.event.pull_request.draft != true
     runs-on: ubuntu-24.04
     permissions:

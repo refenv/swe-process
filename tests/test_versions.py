@@ -33,14 +33,15 @@ def test_the_host_container_and_the_guest_are_of_one_release():
 
 
 def test_only_the_release_can_publish():
-    """PyPI and crates.io accept an upload only from a job with 'id-token: write'"""
+    """PyPI, crates.io and Pages accept uploads only from jobs with 'id-token: write'"""
 
     workflows = Path(__file__).parents[1] / ".github" / "workflows"
     publishing = {
         path.name
         for path in workflows.glob("*.yml")
         if re.search(
-            r"id-token: write|write-all|cargo publish|pypi-publish", path.read_text()
+            r"id-token: write|write-all|pages: write|cargo publish|pypi-publish",
+            path.read_text(),
         )
     }
     assert publishing == {"publish-release.yml"}

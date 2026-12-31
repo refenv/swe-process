@@ -2,7 +2,7 @@
 name: verify
 
 # Test the packages in a virtual machine. 'ci' calls this workflow once for each of
-# the gates verify, verify-nvme, verify-gpu and verify-rdma.
+# the gates verify, verify-nvme, verify-gpu and verify-rdma, and for docs.
 on:
   workflow_call:
     inputs:
@@ -63,4 +63,13 @@ jobs:
       with:
         name: cijoe-report-${{ inputs.gate }}
         path: cijoe-output-${{ inputs.gate }}/
+        overwrite: true
+
+    - name: Upload the documentation
+      if: inputs.gate == 'docs'
+      uses: actions/upload-artifact@v6.0.0
+      with:
+        name: docs
+        path: docs/builddir/html/
+        if-no-files-found: error
         overwrite: true

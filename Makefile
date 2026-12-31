@@ -6,10 +6,11 @@ SHELL := /bin/bash
 
 # The commit to test, and the jobs that 'make ci' runs
 REF ?= HEAD
-JOBS ?= style smoketest builds $(VERIFY)
-VERIFY := verify verify-nvme verify-gpu verify-rdma
+JOBS ?= style smoketest builds $(GUEST)
+GUEST := docs verify verify-nvme verify-gpu verify-rdma
 
 # The emulated hardware of each gate, a rig from systems-devenv. verify has none.
+RIG_docs := storage-node-emulated
 RIG_verify-nvme := storage-node-emulated
 RIG_verify-gpu := compute-node-emulated
 RIG_verify-rdma := rdma-node-emulated
@@ -52,6 +53,13 @@ format: ## correct the formatting of your files
 .PHONY: bindings
 bindings: ## generate the Python and Rust bindings from the C header
 	./bindings.sh
+
+.PHONY: docs docs-serve
+docs: ## build the documentation in docs/builddir/html (needs Doxygen)
+	pipx run --spec ./docs/tooling swe-process-docs build
+
+docs-serve: ## the same, and show it on http://127.0.0.1:8000 while you write
+	pipx run --spec ./docs/tooling swe-process-docs serve
 
 # On your machine
 
@@ -98,12 +106,13 @@ ci-builds: $(OUT)/dist ## build and install the packages on Linux distributions
 		"$(OUT)/builds/$$(tr /: -- <<< {}).log" 2>&1 && echo "{}: passed" || { echo "{}: failed"; exit 1; }'
 	@echo "logs: $(OUT)/builds/"
 
-.PHONY: $(addprefix ci-,$(VERIFY))
+.PHONY: $(addprefix ci-,$(GUEST))
+ci-docs: ## build the documentation, with commands run in a virtual machine
 ci-verify: ## run the tests in a virtual machine (needs KVM)
 ci-verify-nvme: ## the same with emulated NVMe drives
 ci-verify-gpu: ## the same with an emulated GPU
 ci-verify-rdma: ## the same with an emulated RDMA NIC
-$(addprefix ci-,$(VERIFY)): ci-%: $(OUT)/dist
+$(addprefix ci-,$(GUEST)): ci-%: $(OUT)/dist
 	$(call UNPACK,$*)
 	mkdir -p "$(IMAGES)"
 	$(DOCKER) run --rm --privileged $(KEEP_GROUPS) -e HOME=/work -w /work/src \
@@ -122,8 +131,8 @@ run-builds:
 	IMAGE="$(IMAGE)" cijoe cijoe/tasks/builds.yaml --monitor --config cijoe/local.toml \
 		--output "cijoe-output-builds-$$(tr /: -- <<< "$(IMAGE)")"
 
-.PHONY: $(addprefix run-,$(VERIFY))
-$(addprefix run-,$(VERIFY)): run-%:
+.PHONY: $(addprefix run-,$(GUEST))
+$(addprefix run-,$(GUEST)): run-%:
 	mkdir -p "$(HOME)/run" "$(HOME)/guests"
 	tar -cf "$(HOME)/packages.tar" -C dist .
 	pipx install /opt/systems-devenv/cijoe --include-deps --force
