@@ -1,0 +1,10 @@
+Usage: swe-process list KIND
+       swe-process --help | --version
+
+Print the names of the devices of this machine, one on each line
+
+KIND is one of:
+  nvme  NVMe controllers
+  gpu   Render nodes of GPUs
+  rdma  RDMA devices
+

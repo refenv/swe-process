@@ -2,9 +2,13 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 *.egg-info/
-/build/
+build/
 /ci-runs/
 /cijoe-output-*/
 /dist/
 /rust/target/
 /.work/
+/docs/builddir/
+/docs/api/c/generated/
+/docs/notebooks/generated/
+.ipynb_checkpoints/

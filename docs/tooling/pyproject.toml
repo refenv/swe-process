@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "swe-process-docs"
+version = "0"
+description = "Builds the documentation of swe-process"
+license = "BSD-3-Clause"
+requires-python = ">=3.10"
+dependencies = [
+    "breathe==5.1.0",
+    "myst-nb==1.4.0",
+    "pydata-sphinx-theme==0.26.0",
+    "sphinx==8.2.3",
+    "sphinx-autobuild==2025.8.25",
+    "sphinx-copybutton==0.5.2",
+    "sphinx-design==0.8.0",
+]
+
+[project.scripts]
+swe-process-docs = "swe_process_docs:main"
+
+[tool.setuptools]
+py-modules = ["swe_process_docs"]

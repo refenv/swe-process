@@ -1,0 +1,79 @@
+---
+doc: |
+  Build the documentation
+
+  kmdo runs the commands of the files docs/tools/**/*.cmd in a guest with emulated NVMe
+  drives, and writes their output to files. Jupyter runs the notebooks there too. The
+  pages are then built from these files on this side of the guest. They are in
+  docs/builddir/html.
+
+steps:
+- name: guest_kill
+  uses: systems_devenv.rig_guest_kill
+  with:
+    guest_name: guest
+
+- name: guest_image
+  uses: system_imaging.diskimage_from_oras
+  with:
+    pattern: guest
+
+- name: guest_initialize
+  uses: qemu.guest_initialize
+  with:
+    guest_name: guest
+    system_image_name: guest
+
+- name: guest_start
+  uses: systems_devenv.rig_guest_start
+  with:
+    guest_name: guest
+
+- name: root_unlock
+  uses: systems_devenv.root_unlock
+
+- name: copy_packages
+  uses: core.put
+  with:
+    src: "{{ local.env.HOME }}/packages.tar"
+    dst: /tmp/packages.tar
+
+- name: install
+  run: |
+    mkdir -p /tmp/packages /tmp/source /tmp/crate
+    tar -xf /tmp/packages.tar -C /tmp/packages
+    tar -xzf /tmp/packages/swe-process-src-*.tar.gz -C /tmp/source --strip-components=1
+    tar -xzf /tmp/packages/*.crate -C /tmp/crate --strip-components=1
+    which meson || (apt-get -qq update && apt-get -qq install -y meson)
+    bash -lc "/tmp/source/install.sh /tmp/packages/*.whl /tmp/crate /tmp/work"
+
+- name: run_the_commands
+  run: |
+    /tmp/work/python/bin/pip install -q kmdo==1.0.9
+    /tmp/work/python/bin/kmdo /tmp/source/docs/tools
+
+- name: run_the_notebooks
+  run: |
+    /tmp/work/python/bin/pip install -q nbconvert==7.18.0 ipykernel==7.4.0
+    /tmp/work/python/bin/jupyter nbconvert --to notebook --execute --ExecutePreprocessor.record_timing=False --inplace /tmp/source/python/notebooks/*.ipynb
+
+- name: collect_the_output
+  run: |
+    tar -cf /tmp/output.tar -C /tmp/source docs/tools python/notebooks
+
+- name: copy_the_output
+  uses: core.get
+  with:
+    src: /tmp/output.tar
+    dst: "{{ local.env.HOME }}/output.tar"
+
+- name: guest_stop
+  uses: systems_devenv.rig_guest_kill
+  with:
+    guest_name: guest
+
+- name: html
+  target: initiator
+  run: |
+    tar -xf "{{ local.env.HOME }}/output.tar"
+    make docs

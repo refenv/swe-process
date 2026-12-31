@@ -1,4 +1,14 @@
 # The gates of this project, and the files that select each one
+docs:
+  - 'docs/**'
+  - 'c/**'
+  - 'python/src/**'
+  - 'python/notebooks/**'
+  - 'rust/src/**'
+  - 'install.sh'
+  - 'cijoe/guest.toml'
+  - 'cijoe/tasks/docs.yaml'
+  - '.github/workflows/verify.yml'
 builds:
   - 'c/**'
   - 'python/**'
