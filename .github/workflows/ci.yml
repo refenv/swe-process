@@ -2,7 +2,7 @@
 name: ci
 
 # A pull request runs every job that is not a gate. The gates run in the merge queue, or on
-# the pull request when somebody comments '/gates:now'. See the README.
+# the pull request when somebody comments '/gates:now'. See docs/contributing/ci.md.
 on:
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]

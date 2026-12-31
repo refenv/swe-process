@@ -6,7 +6,8 @@ consists of the C library ``libswe_process``, bindings of the library for Python
 Rust, and the command-line tool ``swe-process``.
 
 The project exists to show how we develop, test, integrate and release software. The
-process is described in :refenv:`swe-process`.
+process is described in :doc:`contributing/index`, and other projects can link to those
+pages.
 
 This documentation describes version |release|.
 
@@ -17,4 +18,5 @@ This documentation describes version |release|.
    tools/index
    notebooks/index
    api/index
+   contributing/index
    material/index
