@@ -1,0 +1,173 @@
+---
+name: ci
+
+# A pull request runs the jobs 'style' and 'smoketest'. The gates run in the merge queue, or on
+# the pull request when somebody comments '/gates:now'. See the README.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+      tree: ${{ steps.plan.outputs.tree }}
+    steps:
+    - id: plan
+      uses: refenv/gha-gates/plan@v1
+
+  # The input of every other job, and a part of the release. The other jobs do not
+  # check out the repository, so that a file missing from the archive fails a test.
+  src-archive:
+    needs: plan
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        fetch-depth: 0
+
+    - name: Check the version bump of a release pull request
+      if: github.event_name == 'pull_request'
+      uses: refenv/gha-project-auto-release/ready@v1
+      with:
+        version-file: VERSION
+        version-pattern: '^(\S+)$'
+
+    - run: make src-archive
+    - uses: actions/upload-artifact@v6.0.0
+      with:
+        name: src-archive
+        path: dist/
+        if-no-files-found: error
+        overwrite: true
+
+  # Required in every run
+  package-python:
+    needs: [plan, src-archive]
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/download-artifact@v6
+      with:
+        name: src-archive
+        path: dist
+    - run: tar -xzf dist/swe-process-src-*.tar.gz --strip-components=1
+    - run: make package-python
+    - run: rm dist/swe-process-src-*.tar.gz
+    - uses: actions/upload-artifact@v6.0.0
+      with:
+        name: package-python
+        path: dist/
+        if-no-files-found: error
+        overwrite: true
+
+  package-rust:
+    needs: [plan, src-archive]
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/download-artifact@v6
+      with:
+        name: src-archive
+        path: dist
+    - run: tar -xzf dist/swe-process-src-*.tar.gz --strip-components=1
+    - run: make package-rust
+    - run: rm dist/swe-process-src-*.tar.gz
+    - uses: actions/upload-artifact@v6.0.0
+      with:
+        name: package-rust
+        path: dist/
+        if-no-files-found: error
+        overwrite: true
+
+  style:
+    needs: [plan, src-archive]
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/download-artifact@v6
+      with:
+        name: src-archive
+        path: dist
+    - run: tar -xzf dist/swe-process-src-*.tar.gz --strip-components=1
+    - run: pipx install cijoe==0.9.72
+    - run: make run-style
+
+  smoketest:
+    needs: [plan, src-archive]
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/download-artifact@v6
+      with:
+        name: src-archive
+        path: dist
+    - run: tar -xzf dist/swe-process-src-*.tar.gz --strip-components=1
+    - run: pipx install cijoe==0.9.72
+    - run: make run-smoketest
+
+  # The gates, which run when they are selected
+  builds:
+    needs: [plan, src-archive]
+    if: fromJSON(needs.plan.outputs.run).builds
+    uses: ./.github/workflows/builds.yml
+
+  verify:
+    needs: [plan, src-archive, package-python, package-rust]
+    if: fromJSON(needs.plan.outputs.run).verify
+    uses: ./.github/workflows/verify.yml
+    with:
+      gate: verify
+
+  verify-nvme:
+    needs: [plan, src-archive, package-python, package-rust]
+    if: fromJSON(needs.plan.outputs.run).verify-nvme
+    uses: ./.github/workflows/verify.yml
+    with:
+      gate: verify-nvme
+
+  verify-gpu:
+    needs: [plan, src-archive, package-python, package-rust]
+    if: fromJSON(needs.plan.outputs.run).verify-gpu
+    uses: ./.github/workflows/verify.yml
+    with:
+      gate: verify-gpu
+
+  verify-rdma:
+    needs: [plan, src-archive, package-python, package-rust]
+    if: fromJSON(needs.plan.outputs.run).verify-rdma
+    uses: ./.github/workflows/verify.yml
+    with:
+      gate: verify-rdma
+
+  # In the merge queue the action sets 'ci-result' as a status, which stays
+  # pending while a failed gate runs again, so the job has another name there
+  ci-result:
+    name: ${{ github.event_name == 'merge_group' && 'verdict' || 'ci-result' }}
+    needs: [plan, src-archive, package-python, package-rust, style, smoketest, builds, verify, verify-nvme, verify-gpu, verify-rdma]
+    if: always() && github.event.pull_request.draft != true
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+      statuses: write
+    steps:
+    - uses: refenv/gha-gates/verdict@v1
+      with:
+        needs: ${{ toJSON(needs) }}

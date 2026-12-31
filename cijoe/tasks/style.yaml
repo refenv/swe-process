@@ -1,0 +1,27 @@
+---
+doc: |
+  Formatting, linters and licenses
+
+  Run in an unpacked source archive, as 'make run-style' does. 'make format' corrects
+  the formatting.
+
+steps:
+# actionlint finds the workflows by the git repository around them
+- name: workflows
+  run: |
+    test -e .git || git init -q .
+    docker run --rm -v "$PWD":/repo:ro -w /repo docker.io/rhysd/actionlint:1.7.12 -color
+
+- name: licenses
+  run: |
+    pipx run reuse==6.2.0 lint
+
+- name: python
+  run: |
+    pipx run ruff==0.15.20 check .
+    pipx run ruff==0.15.20 format --check .
+
+- name: rust
+  run: |
+    cargo fmt --check --manifest-path rust/Cargo.toml
+    cargo clippy --locked --manifest-path rust/Cargo.toml -- -D warnings

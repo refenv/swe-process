@@ -1,0 +1,61 @@
+---
+doc: |
+  Boot a guest with the rig rdma-node-emulated, install the packages in it, and
+  check that they list the rdma devices of the rig
+
+steps:
+- name: guest_kill
+  uses: systems_devenv.rig_guest_kill
+  with:
+    guest_name: guest
+
+- name: guest_image
+  uses: system_imaging.diskimage_from_oras
+  with:
+    pattern: guest
+
+- name: guest_initialize
+  uses: qemu.guest_initialize
+  with:
+    guest_name: guest
+    system_image_name: guest
+
+- name: guest_start
+  uses: systems_devenv.rig_guest_start
+  with:
+    guest_name: guest
+
+- name: root_unlock
+  uses: systems_devenv.root_unlock
+
+- name: copy_packages
+  uses: core.put
+  with:
+    src: "{{ local.env.HOME }}/packages.tar"
+    dst: /tmp/packages.tar
+
+- name: install_python
+  run: |
+    mkdir -p /tmp/packages && tar -xf /tmp/packages.tar -C /tmp/packages
+    python3 -m venv /tmp/python
+    /tmp/python/bin/pip install --no-index /tmp/packages/*.whl
+
+- name: install_rust
+  run: |
+    mkdir -p /tmp/crate && tar -xzf /tmp/packages/*.crate -C /tmp/crate --strip-components=1
+    bash -lc "cargo install --offline --locked --path /tmp/crate --root /tmp/rust"
+
+- name: test_python
+  run: |
+    /tmp/python/bin/swe-process list rdma
+    test $(/tmp/python/bin/swe-process list rdma | wc -l) -eq 1
+
+- name: test_rust
+  run: |
+    /tmp/rust/bin/swe-process list rdma
+    test $(/tmp/rust/bin/swe-process list rdma | wc -l) -eq 1
+
+- name: guest_stop
+  uses: systems_devenv.rig_guest_kill
+  with:
+    guest_name: guest

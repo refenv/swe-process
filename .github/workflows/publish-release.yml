@@ -1,0 +1,138 @@
+---
+name: publish-release
+
+# When a pull request that bumps the version reaches main, tag main and create
+# the GitHub Release. Then publish to PyPI and crates.io, each only if the
+# repository variable for it is 'true'. Everything published was built and tested
+# by the pull request's 'ci' run, on the tree that main now has.
+on:
+  push:
+    branches: [main]
+
+# Queued, never cancelled: a release cut off halfway could leave a tag without
+# its release
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release:
+    if: "startsWith(github.event.head_commit.message, 'ver: bump to v')"
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      run: ${{ fromJSON(steps.check.outputs.runs || '{}')['ci.yml'] }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+
+    steps:
+    - uses: actions/checkout@v6
+
+    - name: Find the 'ci' run of the merged pull request on this tree
+      id: check
+      uses: refenv/gha-project-auto-release/check@v1
+      with:
+        version-file: VERSION
+        version-pattern: '^(\S+)$'
+        workflows: ci.yml
+        jobs: |
+          ci.yml: ci-result
+
+    # check@v1 picks the latest successful run on the pull request's head. The
+    # same head against another base tests another tree.
+    - name: Check that the run tested the tree of main
+      env:
+        RUN: ${{ fromJSON(steps.check.outputs.runs || '{}')['ci.yml'] }}
+      run: |
+        tree=$(git rev-parse 'HEAD^{tree}')
+        names=$(gh api --paginate "repos/$REPO/actions/runs/$RUN/artifacts" --jq '.artifacts[].name')
+        if ! grep -qx "passed-$tree" <<< "$names"; then
+          echo "::error::run $RUN did not test the tree of main, $tree"
+          exit 1
+        fi
+
+    - name: Collect the source archive and the packages from the pull request's run
+      env:
+        RUN: ${{ fromJSON(steps.check.outputs.runs || '{}')['ci.yml'] }}
+      run: |
+        gh run download "$RUN" --repo "$REPO" --dir assets --name src-archive
+        gh run download "$RUN" --repo "$REPO" --dir assets --name package-python
+        gh run download "$RUN" --repo "$REPO" --dir assets --name package-rust
+        (cd assets && for file in *; do sha256sum "$file" > "$file.sha256sum"; done)
+        ls -l assets
+
+    - name: Tag and create the release
+      uses: refenv/gha-project-auto-release/release@v1
+      with:
+        version: ${{ steps.check.outputs.version }}
+        notes-file: ${{ steps.check.outputs.notes-file }}
+        assets: assets/*
+
+  # PyPI accepts the upload because the project on PyPI names this repository,
+  # this file and this environment as its trusted publisher. The upload has to be
+  # in a workflow of the project, as PyPI does not support it in a shared one.
+  pypi:
+    needs: release
+    if: vars.PUBLISH_PYPI == 'true'
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions:
+      actions: read
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+    - name: Get the sdist and the wheel that were tested
+      run: |
+        gh run download "${{ needs.release.outputs.run }}" --repo "$GITHUB_REPOSITORY" --name package-python --dir dist
+    - uses: pypa/gh-action-pypi-publish@release/v1
+      with:
+        skip-existing: true
+
+  # The same for crates.io, which accepts a trusted publisher only for a crate
+  # that exists, so the first version is published by hand
+  crates-io:
+    needs: release
+    if: vars.PUBLISH_CRATES_IO == 'true'
+    runs-on: ubuntu-24.04
+    environment: crates-io
+    permissions:
+      actions: read
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.release.outputs.version }}
+    steps:
+    - name: Get the source archive that was tested
+      run: |
+        gh run download "${{ needs.release.outputs.run }}" --repo "$GITHUB_REPOSITORY" --name src-archive
+        tar -xzf swe-process-src-*.tar.gz --strip-components=1
+
+    - name: Check whether crates.io has the version already
+      id: have
+      run: |
+        code=$(curl -s -o /dev/null -w '%{http_code}' -A swe-process \
+          "https://crates.io/api/v1/crates/swe-process/$VERSION")
+        case "$code" in
+          200) echo "published=true" >> "$GITHUB_OUTPUT" ;;
+          404) echo "published=false" >> "$GITHUB_OUTPUT" ;;
+          *) echo "::error::crates.io answered $code"; exit 1 ;;
+        esac
+
+    - uses: rust-lang/crates-io-auth-action@v1
+      if: steps.have.outputs.published == 'false'
+      id: auth
+    - name: Publish the crate
+      if: steps.have.outputs.published == 'false'
+      env:
+        CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+      run: cargo publish --locked --manifest-path rust/Cargo.toml

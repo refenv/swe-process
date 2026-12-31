@@ -1,0 +1,66 @@
+---
+name: verify
+
+# Test the packages in a virtual machine. 'ci' calls this workflow once for each of
+# the gates verify, verify-nvme, verify-gpu and verify-rdma.
+on:
+  workflow_call:
+    inputs:
+      gate:
+        description: The gate, which is the name of a task in cijoe/tasks
+        type: string
+        required: true
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    container:
+      image: ghcr.io/refenv/systems-devenv/host:v0.26.0
+      options: --privileged -v /mnt:/mnt
+
+    steps:
+    - name: Free disk space for the guest image
+      uses: refenv/gha-trim-runner@v1
+      with:
+        need-gib: 50
+
+    - uses: actions/download-artifact@v6
+      with:
+        name: src-archive
+        path: dist
+    - uses: actions/download-artifact@v6
+      with:
+        pattern: package-*
+        merge-multiple: true
+        path: dist
+
+    # The disk images of the guest need the large disk of the runner
+    - name: Unpack the source archive
+      run: |
+        tar -xzf dist/swe-process-src-*.tar.gz --strip-components=1
+        mkdir -p /mnt/guests /mnt/system_imaging
+        ln -s /mnt/guests /mnt/system_imaging "$HOME/"
+
+    - name: Boot the guest and test the packages in it
+      run: make "run-$GATE"
+      env:
+        GATE: ${{ inputs.gate }}
+
+    - name: Show the console of the guest and the logs of the emulated devices
+      if: failure()
+      run: tail -c 20000 "$HOME"/guests/guest/serial.output "$HOME"/run/*.log || true
+
+    - name: Upload the cijoe report
+      if: always()
+      uses: actions/upload-artifact@v6.0.0
+      with:
+        name: cijoe-report-${{ inputs.gate }}
+        path: cijoe-output-${{ inputs.gate }}/
+        overwrite: true

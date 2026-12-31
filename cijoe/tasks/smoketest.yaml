@@ -1,0 +1,16 @@
+---
+doc: |
+  The unit tests
+
+  Run in an unpacked source archive, as 'make run-smoketest' does.
+
+steps:
+- name: python
+  run: |
+    python3 -m venv build/venv
+    build/venv/bin/pip install -q pytest ./python
+    build/venv/bin/pytest tests python/tests
+
+- name: rust
+  run: |
+    cargo test --locked --manifest-path rust/Cargo.toml

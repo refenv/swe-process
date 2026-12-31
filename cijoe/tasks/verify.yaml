@@ -1,0 +1,61 @@
+---
+doc: |
+  Boot a guest without emulated devices, install the packages in it, and run all
+  tests that need no special hardware
+
+steps:
+- name: guest_kill
+  uses: systems_devenv.rig_guest_kill
+  with:
+    guest_name: guest
+
+- name: guest_image
+  uses: system_imaging.diskimage_from_oras
+  with:
+    pattern: guest
+
+- name: guest_initialize
+  uses: qemu.guest_initialize
+  with:
+    guest_name: guest
+    system_image_name: guest
+
+- name: guest_start
+  uses: systems_devenv.rig_guest_start
+  with:
+    guest_name: guest
+
+- name: root_unlock
+  uses: systems_devenv.root_unlock
+
+- name: copy_packages
+  uses: core.put
+  with:
+    src: "{{ local.env.HOME }}/packages.tar"
+    dst: /tmp/packages.tar
+
+- name: install_python
+  run: |
+    mkdir -p /tmp/packages && tar -xf /tmp/packages.tar -C /tmp/packages
+    python3 -m venv /tmp/python
+    /tmp/python/bin/pip install --no-index /tmp/packages/*.whl
+
+- name: install_rust
+  run: |
+    mkdir -p /tmp/crate && tar -xzf /tmp/packages/*.crate -C /tmp/crate --strip-components=1
+    bash -lc "cargo install --offline --locked --path /tmp/crate --root /tmp/rust"
+
+# This guest has no emulated devices
+- name: test
+  run: |
+    /tmp/python/bin/pip install -q pytest
+    mkdir -p /tmp/source && tar -xzf /tmp/packages/swe-process-src-*.tar.gz -C /tmp/source --strip-components=1
+    /tmp/python/bin/pytest /tmp/source/python/tests
+    bash -lc "cargo test --offline --locked --manifest-path /tmp/source/rust/Cargo.toml"
+    test -z "$(/tmp/python/bin/swe-process list gpu)"
+    test -z "$(/tmp/rust/bin/swe-process list gpu)"
+
+- name: guest_stop
+  uses: systems_devenv.rig_guest_kill
+  with:
+    guest_name: guest

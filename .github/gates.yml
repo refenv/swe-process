@@ -1,0 +1,31 @@
+# The gates of this project, and the files that select each one
+builds:
+  - 'python/**'
+  - 'rust/**'
+  - 'builds.sh'
+  - 'cijoe/tasks/builds.yaml'
+  - '.github/workflows/builds.yml'
+verify:
+  - 'python/**'
+  - 'rust/**'
+  - 'cijoe/guest.toml'
+  - 'cijoe/tasks/verify.yaml'
+  - '.github/workflows/verify.yml'
+verify-nvme:
+  - 'python/src/**'
+  - 'rust/src/**'
+  - 'cijoe/guest.toml'
+  - 'cijoe/tasks/verify-nvme.yaml'
+  - '.github/workflows/verify.yml'
+verify-gpu:
+  - 'python/src/**'
+  - 'rust/src/**'
+  - 'cijoe/guest.toml'
+  - 'cijoe/tasks/verify-gpu.yaml'
+  - '.github/workflows/verify.yml'
+verify-rdma:
+  - 'python/src/**'
+  - 'rust/src/**'
+  - 'cijoe/guest.toml'
+  - 'cijoe/tasks/verify-rdma.yaml'
+  - '.github/workflows/verify.yml'

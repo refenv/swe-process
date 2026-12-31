@@ -1,0 +1,39 @@
+---
+name: builds
+
+# Build and install the packages on Linux distributions. 'make ci-builds' reads the
+# list of images from this file.
+on:
+  workflow_call:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+        - docker.io/debian:13
+        - docker.io/ubuntu:26.04
+        - docker.io/fedora:43
+        - docker.io/opensuse/tumbleweed
+        - docker.io/alpine:3.23
+        - docker.io/archlinux:latest
+
+    steps:
+    - uses: actions/download-artifact@v6
+      with:
+        name: src-archive
+        path: dist
+    - run: tar -xzf dist/swe-process-src-*.tar.gz --strip-components=1
+    - run: pipx install cijoe==0.9.72
+    - run: make run-builds IMAGE="$IMAGE"
+      env:
+        IMAGE: ${{ matrix.image }}

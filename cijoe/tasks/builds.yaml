@@ -1,0 +1,11 @@
+---
+doc: |
+  Build, install and run the packages on a Linux distribution, with the Python and
+  the Rust that the distribution packages
+
+  The environment variable IMAGE is the container image of the distribution.
+
+steps:
+- name: build
+  run: |
+    docker run --rm -v "$PWD":/src:ro -w /src {{ local.env.IMAGE }} ./builds.sh
