@@ -1,4 +1,5 @@
 #!/bin/sh
+echo "This gate fails on purpose, to test a stack in the merge queue"; exit 1
 # Install the build tools of this platform, then build, install and run the C library, the
 # Python package and the tool from the source tree in the current directory. Run as
 # root in a container of the platform.
