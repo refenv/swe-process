@@ -20,10 +20,14 @@ extensions = [
     "sphinx.ext.napoleon",
     "sphinx_copybutton",
     "sphinx_design",
+    "sphinxcontrib.mermaid",
 ]
 exclude_patterns = ["builddir", "tooling"]
 # The job docs runs the notebooks in a guest, so the pages show the output in the files
 nb_execution_mode = "off"
+myst_heading_anchors = 3
+# GitHub shows ```mermaid as a diagram, and so does Sphinx with this
+myst_fence_as_directive = ["mermaid"]
 extlinks = {"refenv": ("https://github.com/refenv/%s", "%s")}
 
 breathe_projects = {project: str(ROOT / "docs/builddir/doxy/xml")}
