@@ -16,6 +16,9 @@
    queue runs the required jobs and the selected gates on the result of merging your
    change into `main`, and merges the change if they pass.
 
+If the repository has no merge queue, step 6 is different. See
+[Without a merge queue](ci.md#without-a-merge-queue).
+
 ```mermaid
 flowchart TD
     draft["Draft pull request<br>no tests run"] --> ready["Ready for review<br>gate labels are added"]

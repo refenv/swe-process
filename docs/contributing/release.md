@@ -9,7 +9,8 @@ A release is a pull request that changes the version:
 3. Commit this as `ver: bump to v1.2.3`. It must be the last commit of the pull request.
 4. Open the pull request and mark it ready for review. Every job runs on it, also the
    gates without a label.
-5. Add the pull request to the merge queue when it is approved.
+5. Add the pull request to the merge queue when it is approved. Without a merge queue,
+   merge it.
 
 Everything after that is automatic:
 

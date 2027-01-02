@@ -104,6 +104,22 @@ pull request is updated when the run finishes.
 
 A gate that already passed on exactly the same files is not run again in the queue.
 
+## Without a merge queue
+
+GitHub has no merge queue for a public repository that a personal account owns. In such a
+repository, the gates run on the pull request:
+
+1. `ci-result` fails until the selected gates have passed. The comment on the pull request
+   then says "waiting for the selected gates".
+2. When the pull request is approved, comment `/gates:now`. If the gates pass, merge the
+   pull request.
+3. If GitHub says that the branch is out of date, select "Update branch" and comment
+   `/gates:now` again. The gates have to pass on the code that `main` gets.
+
+If you add or remove a gate label, `ci-result` is evaluated again. A failed job does not
+run a second time automatically. Select "Re-run failed jobs" on the run in the Actions
+tab.
+
 ## What does the work
 
 | Repository | Used for |

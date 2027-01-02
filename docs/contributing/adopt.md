@@ -1,9 +1,18 @@
 # Use the process in your project
 
-The process needs a merge queue. GitHub offers merge queues for public repositories only
-if an organization owns the repository, and not a personal account. Without the queue,
-nothing makes the gates run before a merge: `ci-result` also passes when a selected gate
-has not run. Move the repository to an organization first.
+The process works with and without a merge queue. GitHub offers merge queues for public
+repositories only if an organization owns the repository, and not a personal account.
+
+| | With a merge queue | Without a merge queue |
+| --- | --- | --- |
+| When the gates run | In the queue | When somebody comments `/gates:now` |
+| `main` has changed | The queue tests the merge result | You update the branch and run the gates again |
+| A job fails | The failed jobs run a second time automatically | You select "Re-run failed jobs" |
+
+Use a merge queue if an organization owns the repository. The workflow files are the same
+in both cases, and gha-gates detects if `main` has a merge queue. The settings of the
+repository differ, as
+[gha-gates describes](https://github.com/refenv/gha-gates#without-a-merge-queue).
 
 Copy the files that your project needs from
 [swe-process](https://github.com/refenv/swe-process), and change them:
